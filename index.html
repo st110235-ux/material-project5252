@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鐵碳平衡圖分析系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0e0f;
+    --surface: #161718;
+    --surface2: #1e2021;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8e4dc;
+    --text2: #9a9590;
+    --accent: #c9a84c;
+    --accent2: #e8c97a;
+    --red: #e05a4a;
+    --green: #4caf7d;
+    --blue: #5090d3;
+    --purple: #9b7cd4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(201,168,76,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(201,168,76,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  .header-inner { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .logo-mark {
+    width: 44px; height: 44px;
+    border: 1px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .logo-mark::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 1px solid rgba(201,168,76,0.2);
+  }
+  h1 {
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  h1 span { color: var(--accent); }
+  .subtitle {
+    font-size: 13px;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+    margin-top: 6px;
+  }
+  .badge {
+    padding: 5px 12px;
+    border: 1px solid var(--border2);
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    letter-spacing: 0.08em;
+  }
+
+  /* Main layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 760px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Inputs */
+  .field { margin-bottom: 20px; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .field label em {
+    color: var(--accent);
+    font-style: normal;
+  }
+  .input-wrap { position: relative; }
+  .field input {
+    width: 100%;
+    height: 46px;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    padding: 0 52px 0 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+  .field input::-webkit-outer-spin-button,
+  .field input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: rgba(154,149,144,0.4); font-size: 14px; }
+  .unit {
+    position: absolute;
+    right: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    pointer-events: none;
+  }
+
+  /* Range slider */
+  .range-wrap { margin-top: 8px; position: relative; }
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 2px;
+    background: var(--border2);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent);
+    cursor: pointer;
+    border: none;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+  }
+  .range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    margin-top: 4px;
+  }
+
+  /* Button */
+  .analyze-btn {
+    width: 100%;
+    height: 52px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: color 0.3s;
+    margin-top: 8px;
+  }
+  .analyze-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s;
+  }
+  .analyze-btn:hover::before { transform: scaleX(1); }
+  .analyze-btn:hover { color: var(--bg); }
+  .analyze-btn span { position: relative; z-index: 1; }
+
+  /* Diagram panel */
+  .diagram-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .diagram-canvas-wrap {
+    padding: 20px 20px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Results */
+  .results-panel {
+    padding: 20px;
+  }
+  .result-hidden { display: none; }
+
+  .phase-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .phase-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .phase-name {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .phase-type {
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    margin-top: 2px;
+  }
+
+  .phase-desc {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text2);
+    margin-bottom: 20px;
+    padding: 12px 14px;
+    border-left: 2px solid var(--accent);
+    background: var(--surface2);
+  }
+
+  .data-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .data-cell {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 14px;
+  }
+  .data-cell-label {
+    font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .data-cell-value {
+    font-size: 22px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .data-cell-sub {
+    font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    margin-top: 4px;
+  }
+
+  .mech-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .mech-cell {
+    border: 1px solid var(--border);
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .mech-cell::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 2px;
+    background: var(--accent);
+    width: var(--bar, 0%);
+    transition: width 0.8s ease;
+  }
+  .mech-label {
+    font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    margin-bottom: 8px;
+    letter-spacing: 0.08em;
+  }
+  .mech-value {
+    font-size: 26px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    color: var(--accent2);
+  }
+  .mech-unit { font-size: 12px; color: var(--text2); }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text2);
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+  .empty-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+    opacity: 0.3;
+  }
+
+  .error-bar {
+    background: rgba(224,90,74,0.1);
+    border: 1px solid rgba(224,90,74,0.3);
+    color: #e05a4a;
+    padding: 10px 14px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  footer {
+    margin-top: 60px;
+    padding: 24px 0;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text2);
+    letter-spacing: 0.05em;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.4s ease forwards; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div>
+        <div class="logo-mark">Fe-C</div>
+        <h1>鐵碳<span>平衡圖</span>分析系統</h1>
+        <div class="subtitle">Iron-Carbon Phase Diagram · C &lt; 6.67 wt%</div>
+      </div>
+      <div class="badge">MEME106 · 材料科學</div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- Left: Input panel -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">輸入條件</div>
+
+        <div class="field">
+          <label>初始碳含量 <em>C₀</em></label>
+          <div class="input-wrap">
+            <input type="number" id="carbon" min="0" max="6.67" step="0.01" placeholder="0.00 ~ 6.67">
+            <span class="unit">wt%</span>
+          </div>
+          <div class="range-wrap">
+            <input type="range" id="carbonRange" min="0" max="6.67" step="0.01" value="0">
+            <div class="range-labels"><span>0</span><span>0.76共析</span><span>2.14</span><span>6.67</span></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>溫度 <em>T</em></label>
+          <div class="input-wrap">
+            <input type="number" id="temp" min="0" max="1600" step="1" placeholder="0 ~ 1600">
+            <span class="unit">°C</span>
+          </div>
+          <div class="range-wrap">
+            <input type="range" id="tempRange" min="0" max="1600" step="1" value="800">
+            <div class="range-labels"><span>0</span><span>727共析</span><span>1147</span><span>1600</span></div>
+          </div>
+        </div>
+
+        <div class="error-bar" id="errorBar"></div>
+
+        <button class="analyze-btn" onclick="analyze()">
+          <span>▶ 開始分析</span>
+        </button>
+      </div>
+
+      <!-- Quick presets -->
+      <div class="panel" style="margin-top:16px;">
+        <div class="panel-title">快速範例</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button onclick="preset(0.20,750)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:10px 8px;font-size:11px;font-family:'JetBrains Mono',monospace;cursor:pointer;text-align:left;letter-spacing:0.04em;transition:border-color 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+            C₀=0.20%<br>T=750°C<br><span style="color:var(--accent)">亞共析鋼</span>
+          </button>
+          <button onclick="preset(0.76,700)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:10px 8px;font-size:11px;font-family:'JetBrains Mono',monospace;cursor:pointer;text-align:left;letter-spacing:0.04em;transition:border-color 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+            C₀=0.76%<br>T=700°C<br><span style="color:var(--accent)">共析鋼</span>
+          </button>
+          <button onclick="preset(1.20,800)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:10px 8px;font-size:11px;font-family:'JetBrains Mono',monospace;cursor:pointer;text-align:left;letter-spacing:0.04em;transition:border-color 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+            C₀=1.20%<br>T=800°C<br><span style="color:var(--accent)">過共析鋼</span>
+          </button>
+          <button onclick="preset(0.40,1000)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:10px 8px;font-size:11px;font-family:'JetBrains Mono',monospace;cursor:pointer;text-align:left;letter-spacing:0.04em;transition:border-color 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+            C₀=0.40%<br>T=1000°C<br><span style="color:var(--accent)">沃斯田鐵</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Diagram + Results -->
+    <div class="diagram-panel">
+      <div class="diagram-canvas-wrap">
+        <canvas id="phaseDiagram" width="640" height="340" role="img" aria-label="鐵碳平衡圖"></canvas>
+      </div>
+      <div class="results-panel">
+        <div id="resultContent">
+          <div class="empty-state">
+            <div class="empty-icon">⬡</div>
+            請輸入碳含量與溫度後點擊分析
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>鐵碳平衡圖分析系統 · 基於槓桿定律（Lever Rule）計算相成分 · Fe-C Equilibrium Phase Diagram</footer>
+</div>
+
+<script>
+// ─── Sync sliders ───────────────────────────────────────────────────────────
+const cIn = document.getElementById('carbon');
+const cRng = document.getElementById('carbonRange');
+const tIn = document.getElementById('temp');
+const tRng = document.getElementById('tempRange');
+
+cIn.addEventListener('input', () => { cRng.value = cIn.value || 0; drawDiagram(); });
+cRng.addEventListener('input', () => { cIn.value = parseFloat(cRng.value).toFixed(2); drawDiagram(); });
+tIn.addEventListener('input', () => { tRng.value = tIn.value || 0; drawDiagram(); });
+tRng.addEventListener('input', () => { tIn.value = parseInt(tRng.value); drawDiagram(); });
+
+function preset(c, t) {
+  cIn.value = c; cRng.value = c;
+  tIn.value = t; tRng.value = t;
+  analyze();
+}
+
+// ─── Phase logic ─────────────────────────────────────────────────────────────
+const REGIONS = {
+  LIQUID:       { zh:'液態',       en:'Liquid',                   color:'#e05a4a', dot:'#e05a4a', type:'均相', desc:'完全熔融的鐵碳合金液體，無固態相存在。' },
+  DELTA:        { zh:'δ-肥粒鐵',   en:'δ-Ferrite',                color:'#5090d3', dot:'#5090d3', type:'固溶體 (BCC)', desc:'體心立方 δ-鐵固溶體，僅在極高溫（>1394°C）穩定存在，最大碳溶解度約 0.09 wt%。' },
+  AUSTENITE:    { zh:'沃斯田鐵',   en:'Austenite (γ)',             color:'#4caf7d', dot:'#4caf7d', type:'固溶體 (FCC)', desc:'面心立方 γ-鐵固溶體，碳以間隙原子方式溶入，最大溶解度 2.14 wt%（1147°C）。非磁性，具良好延展性。' },
+  FERRITE:      { zh:'肥粒鐵',     en:'Ferrite (α)',               color:'#9b7cd4', dot:'#9b7cd4', type:'固溶體 (BCC)', desc:'體心立方 α-鐵固溶體，碳溶解度極低（727°C 時最大 0.022 wt%）。質軟、延展性佳、具磁性。' },
+  PEARLITE:     { zh:'波來鐵',     en:'Pearlite',                  color:'#c9a84c', dot:'#c9a84c', type:'共析混合組織', desc:'共析組織：α-肥粒鐵與雪明碳鐵（Fe₃C）的層狀交替排列。由 0.76 wt% C 沃斯田鐵在 727°C 分解而成，兼具強度與韌性。' },
+  A_FERRITE:    { zh:'α + 沃斯田鐵', en:'α-Ferrite + Austenite',  color:'#5090d3', dot:'#185fa5', type:'雙相區', desc:'亞共析兩相區。先共析肥粒鐵在沃斯田鐵晶界析出，冷卻後剩餘沃斯田鐵將轉變為波來鐵。' },
+  A_CEMENTITE:  { zh:'沃斯田鐵 + Fe₃C', en:'Austenite + Cementite', color:'#d4537e', dot:'#993556', type:'雙相區', desc:'過共析兩相區。先共析雪明碳鐵沿沃斯田鐵晶界析出，強度高但脆性增加。' },
+  FERRITE_CEM:  { zh:'α + Fe₃C（波來鐵）', en:'Ferrite + Cementite', color:'#ba7517', dot:'#854f0b', type:'雙相組織', desc:'共析溫度以下的兩相混合組織。先共析肥粒鐵基地中分布著層狀波來鐵（α + Fe₃C）。' },
+  LIQ_AUS:      { zh:'液態 + 沃斯田鐵', en:'Liquid + Austenite',  color:'#8B6DBE', dot:'#7a5fad', type:'兩相區（糊狀）', desc:'亞共晶鑄鐵凝固糊狀區：液態與沃斯田鐵樹枝晶共存。' },
+  LIQ_CEM:      { zh:'液態 + Fe₃C', en:'Liquid + Cementite',      color:'#b84040', dot:'#991f1f', type:'兩相區', desc:'過共晶鑄鐵：初晶雪明碳鐵從液態中析出，質地脆硬。' },
+  LEDEBURITE:   { zh:'萊氏體 + Fe₃C', en:'Ledeburite + Cementite', color:'#7d4e24', dot:'#633806', type:'鑄鐵組織', desc:'鑄鐵區域。萊氏體（共晶：沃斯田鐵 + Fe₃C，4.30 wt%）與過剩雪明碳鐵共存，硬度極高。' },
+};
+
+function liquidusT(C) {
+  if (C <= 0) return 1538;
+  if (C <= 0.76) return 1538 - C * 170;
+  if (C <= 2.14) return 1493 - (C - 0.76) / (2.14 - 0.76) * (1493 - 1147);
+  if (C <= 4.30) return 1147 + (4.30 - C) / (4.30 - 2.14) * (1493 - 1147);
+  return 1147 + (C - 4.30) / (6.67 - 4.30) * (1252 - 1147);
+}
+
+function getRegion(C, T) {
+  if (C < 0 || C > 6.67 || T < 0 || T > 1600) return null;
+  const Tliq = liquidusT(C);
+  if (T > Tliq) return REGIONS.LIQUID;
+
+  if (C <= 2.14) {
+    if (T > 1394 && C <= 0.09) return REGIONS.DELTA;
+    if (T >= 1147) return REGIONS.AUSTENITE;
+    if (T >= 727) {
+      if (C <= 0.022) return REGIONS.FERRITE;
+      if (C < 0.76) return REGIONS.A_FERRITE;
+      if (C <= 0.78) return REGIONS.AUSTENITE;
+      return REGIONS.A_CEMENTITE;
+    }
+    if (C <= 0.022) return REGIONS.FERRITE;
+    return REGIONS.FERRITE_CEM;
+  }
+  if (T >= 1147) {
+    if (C <= 4.30) return REGIONS.LIQ_AUS;
+    return REGIONS.LIQ_CEM;
+  }
+  return REGIONS.LEDEBURITE;
+}
+
+function leverRule(C, T) {
+  if (T < 727 && C > 0.022) {
+    const fa = (6.67 - C) / (6.67 - 0.022);
+    const fb = 1 - fa;
+    return { phA: 'α-肥粒鐵', phB: 'Fe₃C（雪明碳鐵）', Ca: 0.022, Cb: 6.67, fa, fb };
+  }
+  if (T >= 727 && T < 1147 && C > 0.022 && C < 0.76) {
+    const fa = (0.76 - C) / (0.76 - 0.022);
+    return { phA: 'α-肥粒鐵', phB: '沃斯田鐵 (γ)', Ca: 0.022, Cb: 0.76, fa, fb: 1 - fa };
+  }
+  if (T >= 727 && T < 1147 && C > 0.78 && C < 2.14) {
+    const fb = (C - 0.76) / (6.67 - 0.76);
+    return { phA: '沃斯田鐵 (γ)', phB: 'Fe₃C（雪明碳鐵）', Ca: 0.76, Cb: 6.67, fa: 1 - fb, fb };
+  }
+  return null;
+}
+
+function mechProps(C, T) {
+  if (T > 900) return { ys: '—', uts: '—', note: '高溫軟化，需冷卻後量測' };
+  if (C <= 0.022) return { ys: 170, uts: 290, note: '純肥粒鐵（退火態）' };
+  const ys = Math.round(200 + C * 800);
+  const uts = Math.round(350 + C * 1100);
+  return { ys, uts, note: '依碳含量估算（退火態）' };
+}
+
+// ─── Main analyze ─────────────────────────────────────────────────────────────
+function analyze() {
+  const C = parseFloat(cIn.value);
+  const T = parseFloat(tIn.value);
+  const errBar = document.getElementById('errorBar');
+  errBar.style.display = 'none';
+
+  if (isNaN(C) || isNaN(T)) { showErr('請輸入碳含量與溫度'); return; }
+  if (C < 0 || C > 6.67) { showErr('碳含量須介於 0 ~ 6.67 wt%'); return; }
+  if (T < 0 || T > 1600) { showErr('溫度須介於 0 ~ 1600°C'); return; }
+
+  const region = getRegion(C, T);
+  if (!region) { showErr('無法判斷相區'); return; }
+
+  const lever = leverRule(C, T);
+  const mech = mechProps(C, T);
+
+  let phaseCardsHTML = '';
+  if (lever) {
+    phaseCardsHTML = `
+      <div class="data-cell">
+        <div class="data-cell-label">相 A — ${lever.phA}</div>
+        <div class="data-cell-value">${lever.Ca.toFixed(3)}</div>
+        <div class="data-cell-sub">wt% C &nbsp;|&nbsp; 重量分率 <strong style="color:var(--accent)">${(lever.fa*100).toFixed(1)}%</strong></div>
+      </div>
+      <div class="data-cell">
+        <div class="data-cell-label">相 B — ${lever.phB}</div>
+        <div class="data-cell-value">${lever.Cb.toFixed(2)}</div>
+        <div class="data-cell-sub">wt% C &nbsp;|&nbsp; 重量分率 <strong style="color:var(--accent)">${(lever.fb*100).toFixed(1)}%</strong></div>
+      </div>`;
+  } else {
+    phaseCardsHTML = `
+      <div class="data-cell" style="grid-column:1/-1;">
+        <div class="data-cell-label">單一相 — ${region.zh}</div>
+        <div class="data-cell-value">${C.toFixed(3)}</div>
+        <div class="data-cell-sub">wt% C &nbsp;|&nbsp; 重量分率 100%</div>
+      </div>`;
+  }
+
+  const ysBar = typeof mech.ys === 'number' ? Math.min(100, mech.ys / 15) : 0;
+  const utsBar = typeof mech.uts === 'number' ? Math.min(100, mech.uts / 20) : 0;
+
+  document.getElementById('resultContent').innerHTML = `
+    <div class="fade-in">
+      <div class="phase-header">
+        <div class="phase-dot" style="background:${region.dot}"></div>
+        <div>
+          <div class="phase-name">${region.zh}</div>
+          <div class="phase-type">${region.en} · ${region.type}</div>
+        </div>
+      </div>
+      <div class="phase-desc">${region.desc}</div>
+      <div class="panel-title" style="margin-bottom:12px;">槓桿定律 — 相成分</div>
+      <div class="data-grid">${phaseCardsHTML}</div>
+      <div class="panel-title" style="margin-bottom:12px;">機械性質估算</div>
+      <div class="mech-row">
+        <div class="mech-cell" style="--bar:${ysBar}%">
+          <div class="mech-label">降伏強度 σ_y</div>
+          <div class="mech-value">${mech.ys} <span class="mech-unit">MPa</span></div>
+        </div>
+        <div class="mech-cell" style="--bar:${utsBar}%">
+          <div class="mech-label">抗拉強度 UTS</div>
+          <div class="mech-value">${mech.uts} <span class="mech-unit">MPa</span></div>
+        </div>
+      </div>
+      <div style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--text2);margin-top:10px;letter-spacing:0.04em;">※ ${mech.note}</div>
+    </div>`;
+
+  drawDiagram(C, T, region.dot);
+}
+
+function showErr(msg) {
+  const e = document.getElementById('errorBar');
+  e.textContent = '⚠ ' + msg;
+  e.style.display = 'block';
+}
+
+// ─── Draw diagram ─────────────────────────────────────────────────────────────
+function drawDiagram(markerC, markerT, markerColor) {
+  const canvas = document.getElementById('phaseDiagram');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = { l: 52, r: 20, t: 20, b: 44 };
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#161718';
+  ctx.fillRect(0, 0, W, H);
+
+  const cX = c => pad.l + (c / 6.67) * (W - pad.l - pad.r);
+  const tY = t => pad.t + (1 - t / 1600) * (H - pad.t - pad.b);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 0.5;
+  for (let c = 0; c <= 6; c++) { ctx.beginPath(); ctx.moveTo(cX(c), pad.t); ctx.lineTo(cX(c), H - pad.b); ctx.stroke(); }
+  for (let t = 200; t <= 1600; t += 200) { ctx.beginPath(); ctx.moveTo(pad.l, tY(t)); ctx.lineTo(W - pad.r, tY(t)); ctx.stroke(); }
+
+  // Phase region fills
+  function fillReg(pts, color) {
+    ctx.beginPath();
+    ctx.moveTo(cX(pts[0][0]), tY(pts[0][1]));
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(cX(pts[i][0]), tY(pts[i][1]));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  fillReg([[0,0],[0.022,0],[0.022,727],[0,727]], 'rgba(155,124,212,0.12)');
+  fillReg([[0.022,0],[0.76,0],[0.76,727],[0.022,727]], 'rgba(186,117,23,0.10)');
+  fillReg([[0.76,0],[6.67,0],[6.67,727],[0.76,727]], 'rgba(186,117,23,0.07)');
+  fillReg([[0,727],[0.022,727],[0.022,912],[0,912]], 'rgba(80,144,211,0.10)');
+  fillReg([[0.022,727],[0.76,727],[0.76,912],[0.022,912]], 'rgba(80,144,211,0.12)');
+  fillReg([[0,912],[0.76,912],[0.76,1147],[0,1147]], 'rgba(76,175,125,0.12)');
+  fillReg([[0.76,727],[2.14,1147],[0.76,1147]], 'rgba(212,83,126,0.10)');
+  fillReg([[0.76,912],[1.5,1000],[2.14,1147],[0.76,1147]], 'rgba(212,83,126,0.08)');
+  fillReg([[0,1147],[2.14,1147],[0.76,1493],[0,1538]], 'rgba(76,175,125,0.10)');
+  fillReg([[2.14,1147],[4.30,1147],[2.14,1493],[0.76,1493]], 'rgba(139,109,190,0.10)');
+  fillReg([[4.30,1147],[6.67,1252],[6.67,1147]], 'rgba(184,64,64,0.10)');
+  fillReg([[2.14,1147],[6.67,1147],[6.67,0],[2.14,0]], 'rgba(125,78,36,0.10)');
+
+  // Phase boundary lines
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(201,168,76,0.6)';
+  // Liquidus
+  ctx.beginPath(); ctx.moveTo(cX(0), tY(1538)); ctx.lineTo(cX(0.76), tY(1493)); ctx.lineTo(cX(2.14), tY(1147)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cX(2.14), tY(1147)); ctx.lineTo(cX(4.30), tY(1147+((4.30-2.14)/(6.67-2.14))*(1252-1147))); ctx.lineTo(cX(6.67), tY(1252)); ctx.stroke();
+
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = 'rgba(201,168,76,0.35)';
+  // Eutectoid line 727°C
+  ctx.beginPath(); ctx.moveTo(cX(0), tY(727)); ctx.lineTo(cX(6.67), tY(727)); ctx.stroke();
+  // Eutectic line 1147°C
+  ctx.beginPath(); ctx.moveTo(cX(2.14), tY(1147)); ctx.lineTo(cX(6.67), tY(1147)); ctx.stroke();
+  // A3 line
+  ctx.beginPath(); ctx.moveTo(cX(0), tY(912)); ctx.lineTo(cX(0.76), tY(727)); ctx.stroke();
+  // Acm line
+  ctx.beginPath(); ctx.moveTo(cX(0.76), tY(727)); ctx.lineTo(cX(2.14), tY(1147)); ctx.stroke();
+  // Delta
+  ctx.beginPath(); ctx.moveTo(cX(0), tY(1394)); ctx.lineTo(cX(0.09), tY(1495)); ctx.lineTo(cX(0.76), tY(1493)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Labels
+  ctx.font = '10px JetBrains Mono, monospace';
+  ctx.fillStyle = 'rgba(232,228,220,0.45)';
+  ctx.textAlign = 'left';
+  const labels = [
+    [0.002, 350, 'α'],
+    [0.08, 350, 'α+Fe₃C'],
+    [0.08, 820, 'α+γ'],
+    [0.85, 820, 'γ+Fe₃C'],
+    [0.3, 1050, 'γ'],
+    [1.5, 1350, 'Liquid'],
+    [2.5, 900, '鑄鐵'],
+    [3.0, 1200, 'L+γ'],
+    [5.5, 1200, 'L+Fe₃C'],
+  ];
+  labels.forEach(([c, t, txt]) => {
+    ctx.fillText(txt, cX(c) + 2, tY(t));
+  });
+
+  // Axes
+  ctx.fillStyle = 'rgba(154,149,144,0.8)';
+  ctx.font = '9px JetBrains Mono, monospace';
+  ctx.textAlign = 'center';
+  [0, 1, 2, 3, 4, 5, 6].forEach(c => ctx.fillText(c, cX(c), H - pad.b + 14));
+  ctx.fillText('6.67', cX(6.67), H - pad.b + 14);
+  ctx.textAlign = 'right';
+  [200, 400, 600, 727, 912, 1000, 1147, 1400, 1600].forEach(t => ctx.fillText(t, pad.l - 5, tY(t) + 3));
+
+  ctx.fillStyle = 'rgba(154,149,144,0.7)';
+  ctx.font = '10px JetBrains Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('C (wt%)', W / 2, H - 4);
+  ctx.save(); ctx.translate(12, H / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('T (°C)', 0, 0); ctx.restore();
+
+  // Key horizontal lines labels
+  ctx.fillStyle = 'rgba(201,168,76,0.5)';
+  ctx.font = '9px JetBrains Mono, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('727°C ─ 共析', cX(3.5), tY(727) - 3);
+  ctx.fillText('1147°C ─ 共晶', cX(3.5), tY(1147) - 3);
+
+  // Marker point
+  if (markerC !== undefined && markerT !== undefined) {
+    const mx = cX(markerC), my = tY(markerT);
+    // Crosshairs
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = (markerColor || '#c9a84c') + '55';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(mx, pad.t); ctx.lineTo(mx, H - pad.b); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, my); ctx.lineTo(W - pad.r, my); ctx.stroke();
+    ctx.setLineDash([]);
+    // Dot
+    ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2);
+    ctx.fillStyle = markerColor || '#c9a84c'; ctx.fill();
+    ctx.strokeStyle = '#0d0e0f'; ctx.lineWidth = 2; ctx.stroke();
+    // Label
+    ctx.fillStyle = '#e8e4dc';
+    ctx.font = '9px JetBrains Mono, monospace';
+    ctx.textAlign = mx > W / 2 ? 'right' : 'left';
+    const lx = mx > W / 2 ? mx - 10 : mx + 10;
+    ctx.fillText(`(${markerC.toFixed(2)}%, ${markerT}°C)`, lx, my - 9);
+  }
+}
+
+drawDiagram();
+</script>
+</body>
+</html>
